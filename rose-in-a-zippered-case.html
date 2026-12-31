@@ -1,0 +1,147 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rose in a zippered case</title>
+<meta name="claude:search" content="An interactive 3D red rose inside an ivory zippered case. Drag the gold zipper pull to open it and watch the rose rise and bloom, then turn and zoom the flower.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1d4a50,#05131a 80%)}
+canvas{position:fixed;inset:0;touch-action:none;display:block}
+header,footer{position:fixed;left:0;right:0;text-align:center;color:#f3e6d2;font:500 18px "Cormorant Garamond",Georgia,serif;pointer-events:none;padding:16px}
+header{top:env(safe-area-inset-top,0);font-size:clamp(26px,6vw,42px);opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 1.2s}
+header.show{opacity:1;visibility:visible}
+footer{bottom:env(safe-area-inset-bottom,0)}
+button{pointer-events:auto;margin-top:10px;font:inherit;color:#05131a;background:#e3bd72;border:0;border-radius:30px;padding:10px 26px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff}
+</style></head><body>
+<header>A rose, for you</header>
+<footer><div id="hint">Drag the gold pull around the case</div><button id="btn">Unzip it for me</button></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),col=h=>new T.Color(h).convertSRGBToLinear();
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(35,1,.1,100);
+S.add(new T.HemisphereLight(0xffeedd,0x102830,.65));
+function light(c,i,x,y,z){const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);S.add(l);return l}
+const key=light(0xfff0e0,1.15,3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0004;key.shadow.normalBias=.02;
+Object.assign(key.shadow.camera,{left:-6,right:6,top:8,bottom:-6});
+light(0xff6677,.55,-6,3,-4);light(0x88ccff,.35,6,2,-5);
+const mat=(c,r=.6,m=0,o={})=>new T.MeshStandardMaterial({color:col(c),roughness:r,metalness:m,side:T.DoubleSide,...o});
+function add(g,m,p){const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+function veins(n){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,256,256);
+for(let i=0;i<n;i++){const e=Math.random()*256;x.strokeStyle=`rgba(70,40,40,${.05+Math.random()*.14})`;x.lineWidth=.5+Math.random()*1.6;x.beginPath();x.moveTo(128,256);x.quadraticCurveTo(128+(e-128)*.3,140,e,Math.random()*90);x.stroke()}
+return new T.CanvasTexture(c)}
+const vt=veins(90);
+const petalMat=mat('#ffffff',.55,0,{vertexColors:true,map:vt,bumpMap:vt,bumpScale:.012,emissive:col('#2a0005')});
+
+/* petals */
+function petal(k){
+ const g=new T.PlaneGeometry(1,1,22,22),p=g.attributes.position,uv=g.attributes.uv,cs=[];
+ const rad=.07+.5*k,H=.72+.3*Math.sin(k*2.6),span=2.9-1.25*k,curl=.04+.3*k*k;
+ const a=col('#3d0008'),b=col(k<.35?'#a80018':'#d20c28'),c=new T.Color();
+ for(let i=0;i<p.count;i++){
+  const u=uv.getX(i)*2-1,v=uv.getY(i);
+  const w=Math.pow(Math.sin(Math.min(1,v*.8+.04)*Math.PI*.62),.75);
+  const th=u*span*w/2, lip=Math.pow(v,5)*curl;
+  const r=rad*Math.sin(v*1.45+.08)+lip+Math.sin(u*9+k*20)*.018*v*v+u*u*.035*k;
+  const y=H*(v-.24*u**4*v*v-.035*Math.exp(-u*u*30)*v**6)-lip*.7+Math.sin(u*6+k*40)*.02*v**3;
+  p.setXYZ(i,Math.sin(th)*r,y,Math.cos(th)*r);
+  c.copy(a).lerp(b,Math.min(1,v*1.15));if(v>.93)c.multiplyScalar(1.25);cs.push(c.r,c.g,c.b);
+ }
+ g.setAttribute('color',new T.Float32BufferAttribute(cs,3));g.computeVertexNormals();return g;
+}
+const rose=new T.Group(),head=new T.Group();S.add(rose);head.position.y=3;rose.add(head);
+const petals=[],dew=new T.MeshStandardMaterial({color:0xffffff,roughness:.02,metalness:.6,transparent:true,opacity:.55});
+for(let i=0;i<46;i++){
+ const k=i/45,piv=new T.Group();piv.rotation.y=i*2.39996;head.add(piv);
+ const g=petal(k),m=add(g,petalMat,piv);m.position.y=-k*.07;
+ if(i>30&&i%2==0){const q=g.attributes.position;for(let d=0;d<3;d++){const n=250+Math.floor(Math.random()*220),s=add(new T.SphereGeometry(.012+Math.random()*.018,10,8),dew,m);s.position.fromBufferAttribute(q,n)}}
+ petals.push({m,k});
+}
+const green=mat('#24521f',.7),lt=veins(30);
+function leaf(len,wid,ser,m){
+ const g=new T.PlaneGeometry(1,1,12,28),p=g.attributes.position,uv=g.attributes.uv;
+ for(let i=0;i<p.count;i++){const u=uv.getX(i)*2-1,v=uv.getY(i),w=Math.sin(Math.PI*Math.pow(v,.75))*(1-ser*((v*14)%1)*Math.abs(u)**3);
+  p.setXYZ(i,u*wid*w,v*len,Math.abs(u)*w*wid*.35-v*v*len*.18)}
+ g.computeVertexNormals();return new T.Mesh(g,m);
+}
+for(let i=0;i<5;i++){const h=new T.Group(),s=leaf(.95,.13,0,green);h.rotation.y=i*1.2566;s.rotation.x=1.9;h.add(s);head.add(h)}
+add(new T.SphereGeometry(.17,20,16),green,head).scale.y=1.4;
+const curve=new T.CatmullRomCurve3([V(0,0,0),V(.12,1,0),V(-.08,2,0),V(0,2.95,0)]);
+add(new T.TubeGeometry(curve,60,.06,12),green,rose);
+for(let i=0;i<9;i++){const t=.12+i*.085,h=new T.Group();h.position.copy(curve.getPoint(t));h.rotation.y=i*2.4;rose.add(h);
+ const c=add(new T.ConeGeometry(.028,.15,8),mat('#6b3326'),h);c.position.x=.11;c.rotation.z=-1.9}
+const leafMat=mat('#2e6b2c',.55,0,{map:lt,bumpMap:lt,bumpScale:.02});
+[[.34,.5,1],[.55,3.5,.85]].forEach(([t,a,s])=>{const h=new T.Group();h.position.copy(curve.getPoint(t));h.rotation.y=a;h.scale.setScalar(s);rose.add(h);
+ const st=add(new T.CylinderGeometry(.018,.025,.9,8),green,h);st.position.set(.34,.25,0);st.rotation.z=-.95;
+ [[.68,.5,-1.2,0,.8],[.45,.34,-.3,.8,.55],[.45,.34,-.3,-.8,.55]].forEach(([x,y,z,rx,l])=>{const q=leaf(l,l*.33,.3,leafMat);q.position.set(x,y,0);q.rotation.set(rx*1.3,0,z);q.castShadow=true;h.add(q)})});
+
+/* case */
+const W=2.8,D=1.25,cr=.55;
+function rr(w,d,r){const s=new T.Shape();s.moveTo(-w+r,-d);s.lineTo(w-r,-d);s.quadraticCurveTo(w,-d,w,-d+r);s.lineTo(w,d-r);s.quadraticCurveTo(w,d,w-r,d);s.lineTo(-w+r,d);s.quadraticCurveTo(-w,d,-w,d-r);s.lineTo(-w,-d+r);s.quadraticCurveTo(-w,-d,-w+r,-d);return s}
+function slab(s,h,m,p,y){const g=new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:4,curveSegments:16});g.rotateX(-Math.PI/2);const o=add(g,m,p);o.position.y=y;return o}
+const leather=mat('#d8cab0',.5),velvet=mat('#3a0c22',1),gold=mat('#e8b95a',.25,.85,{emissive:col('#33240a')});
+const rim=()=>{const s=rr(W,D,cr);s.holes.push(rr(W-.14,D-.14,cr-.14));return s};
+const base=new T.Group(),lid=new T.Group();S.add(base,lid);lid.position.set(0,.33,-D);
+slab(rr(W,D,cr),.08,leather,base,-.2);slab(rr(W-.14,D-.14,cr-.14),.03,velvet,base,-.06);slab(rim(),.4,leather,base,-.14);
+const lidTop=new T.Group();lidTop.position.z=D;lid.add(lidTop);
+slab(rim(),.3,leather,lidTop,.03);slab(rr(W,D,cr),.08,leather,lidTop,.34);slab(rr(W-.16,D-.16,cr-.16),.02,velvet,lidTop,.29);
+slab(rr(.7,.28,.14),.02,gold,lidTop,.46);
+/* zipper */
+const P=new T.CurvePath(),x=W+.07,z=D+.07,c=cr,q=(...a)=>a.map(([i,j])=>V(i,0,j));
+const ln=(a,b)=>P.add(new T.LineCurve3(...q(a,b))),bz=(a,b,d)=>P.add(new T.QuadraticBezierCurve3(...q(a,b,d)));
+ln([-x,-z+c],[-x,z-c]);bz([-x,z-c],[-x,z],[-x+c,z]);ln([-x+c,z],[x-c,z]);bz([x-c,z],[x,z],[x,z-c]);ln([x,z-c],[x,-z+c]);
+const N=150,teeth=[],tg=new T.BoxGeometry(.05,.05,.1);
+for(let i=0;i<=N;i++){const u=i/N,pt=P.getPointAt(u),t=P.getTangentAt(u),ry=Math.atan2(-t.z,t.x);
+ const a=add(tg,gold,base),b=add(tg,gold,lidTop);a.position.set(pt.x,.28,pt.z);b.position.set(pt.x,.035,pt.z);a.rotation.y=b.rotation.y=ry;teeth.push({a,b,u})}
+const pull=new T.Group();S.add(pull);
+add(new T.BoxGeometry(.22,.2,.22),gold,pull);
+const ring=add(new T.TorusGeometry(.17,.045,12,32),gold,pull);ring.position.set(0,-.02,.28);ring.rotation.x=1.3;
+const halo=add(new T.TorusGeometry(.38,.012,8,48),new T.MeshBasicMaterial({color:0xffe2a0,transparent:true}),pull);halo.rotation.x=Math.PI/2;halo.castShadow=false;
+const floor=add(new T.PlaneGeometry(40,40),new T.ShadowMaterial({opacity:.4}),S);floor.rotation.x=-Math.PI/2;floor.position.y=-.26;
+const mg=new T.BufferGeometry(),mp=[];for(let i=0;i<120;i++)mp.push((Math.random()-.5)*9,Math.random()*6,(Math.random()-.5)*6);
+mg.setAttribute('position',new T.Float32BufferAttribute(mp,3));
+const motes=new T.Points(mg,new T.PointsMaterial({color:0xffd9a0,size:.035,transparent:true,opacity:0,depthWrite:false}));S.add(motes);
+
+/* interaction */
+let p=0,a=0,auto=0,drag=null,yaw=0,pitch=0,zoom=1;const pts=new Map(),btn=document.getElementById('btn'),hint=document.getElementById('hint'),cv=R.domElement;
+const scr=v=>{const s=v.clone().project(C);return[(s.x+1)/2*innerWidth,(1-s.y)/2*innerHeight]};
+const dist=(v,e)=>{const s=scr(v);return Math.hypot(s[0]-e.clientX,s[1]-e.clientY)};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);drag=p<1&&a==0&&dist(pull.position,e)<60?'zip':'turn';if(drag=='zip')auto=0};
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+ if(pts.size==2){const f=[...pts.values()].find(v=>v!==o),d=v=>Math.hypot(v.clientX-f.clientX,v.clientY-f.clientY);zoom=T.MathUtils.clamp(zoom*d(o)/Math.max(d(e),1),.45,1.5)}
+ else if(drag=='zip'){let best=p,m=1e9;for(let u=Math.max(0,p-.08);u<=Math.min(1,p+.12);u+=.005){const v=P.getPointAt(u);v.y=.33;const d=dist(v,e);if(d<m){m=d;best=u}}p=best>.97?1:best;if(p==1){auto=1;drag=null}}
+ else if(drag=='turn'){yaw-=(e.clientX-o.clientX)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-o.clientY)*.005,-.4,.8)}
+ pts.set(e.pointerId,e)};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);drag=null};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*(1+e.deltaY*.001),.45,1.5)},{passive:false});
+btn.onclick=()=>{auto=auto==1?-1:1;if(auto<0)yaw=pitch=0,zoom=1};
+function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+const ss=(s,e)=>T.MathUtils.smoothstep(a,s,e),L=T.MathUtils.lerp,clock=new T.Clock();
+R.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ if(auto>0){if(p<1)p=Math.min(1,p+dt*.45);else a=Math.min(1,a+dt/6)}
+ if(auto<0){if(a>0)a=Math.max(0,a-dt/3);else p=Math.max(0,p-dt*.6)}
+ const open=ss(0,.3),rise=ss(.18,.62),bloom=ss(.5,1);
+ lid.rotation.x=-.07*p-1.85*open;
+ teeth.forEach(o=>{const s=o.u<p?Math.min(1,(p-o.u)*8):0;o.a.position.y=.28-.04*s;o.b.position.y=.035+.04*s});
+ const z0=P.getPointAt(p);pull.position.set(z0.x,.32,z0.z);const tg0=P.getTangentAt(p);pull.rotation.y=Math.atan2(-tg0.z,tg0.x);
+ halo.visible=p<.03;halo.scale.setScalar(1+.15*Math.sin(t*4));
+ rose.visible=a>.04;
+ rose.position.set(L(-1.1,0,rise),L(.12,.05,rise)+Math.sin(rise*Math.PI)*1.2,0);
+ rose.rotation.set(0,Math.sin(t*.4)*.12*bloom,L(-Math.PI/2,0,rise));
+ rose.scale.setScalar(L(.45,1,rise));
+ head.rotation.x=.5*rise;head.scale.setScalar(L(.75,1.2,bloom));
+ petals.forEach(({m,k})=>{m.rotation.x=bloom*(.04+1.05*k*k)+Math.sin(t*1.3+k*9)*.006*bloom;m.scale.setScalar(L(1-.25*k,1+.12*k,bloom))});
+ motes.material.opacity=bloom*.7;motes.rotation.y=t*.05;motes.position.y=Math.sin(t*.5)*.2;
+ const tan=Math.tan(C.fov*Math.PI/360),d0=Math.max(10,3.5/(tan*C.aspect)),d1=Math.max(11,2.2/(tan*C.aspect));
+ const d=L(d0,d1,rise)*zoom,el=T.MathUtils.clamp(L(.85,.42,rise)+pitch,.05,1.45),ty=L(.1,2.1,rise);
+ C.position.set(Math.sin(yaw)*Math.cos(el)*d,ty+Math.sin(el)*d,Math.cos(yaw)*Math.cos(el)*d);C.lookAt(0,ty,0);C.updateMatrixWorld();
+ btn.textContent=auto==1?'Close the case':'Unzip it for me';
+ hint.textContent=a>.9?'Drag to turn, pinch or scroll to zoom':p>0?'Keep going':'Drag the gold pull around the case';
+ document.querySelector('header').classList.toggle('show',p==1&&auto>=0);
+ R.render(S,C);
+});
+</script></body></html>
